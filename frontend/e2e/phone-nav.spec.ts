@@ -17,7 +17,9 @@ test('phone navigation: search, notifications, home and menu', async ({ page, re
   await page.getByRole('button', { name: 'Register now' }).click()
   await expect(page).toHaveURL('http://localhost:5173/')
   await page.getByPlaceholder('Leave a comment here').first().fill(postText)
+  const created = page.waitForResponse((r) => r.url() === `${API}/posts` && r.request().method() === 'POST')
   await page.locator('button._feed_inner_text_area_btn_link:visible').first().click()
+  const postId = (await (await created).json()).post.id
   await expect(page.getByText(postText)).toBeVisible()
 
   // Another user likes the post, which creates a notification
@@ -25,8 +27,6 @@ test('phone navigation: search, notifications, home and menu', async ({ page, re
     data: { firstName: 'Other', lastName: 'User', email: `other${unique}@test.local`, password: 'password123' },
   })
   const headers = { authorization: `Bearer ${(await signUp.json()).data.token}` }
-  const found = await request.get(`${API}/posts/search?q=${encodeURIComponent(postText)}`, { headers })
-  const postId = (await found.json()).posts[0].id
   expect((await request.post(`${API}/posts/${postId}/like`, { headers })).ok()).toBe(true)
   await page.reload()
 

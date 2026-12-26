@@ -17,8 +17,12 @@ test('register → feed → post → profile → search', async ({ page }) => {
 
   // 2. Create a text post
   await page.getByPlaceholder('Leave a comment here').first().fill(postText)
+  const created = page.waitForResponse((r) => r.url().endsWith('/api/posts') && r.request().method() === 'POST')
   await page.locator('button._feed_inner_text_area_btn_link:visible').first().click()
+  await created
   await expect(page.getByText(postText)).toBeVisible()
+  // A new user has nothing unread, so the desktop bar shows no badges
+  await expect(page.locator('nav span.bg-blue-500')).toHaveCount(0)
 
   // 3. Open my profile from the navbar dropdown (task 2)
   await page.getByRole('button', { name: /E2E/ }).first().click()
