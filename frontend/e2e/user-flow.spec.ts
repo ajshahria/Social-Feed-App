@@ -26,8 +26,11 @@ test('register → feed → post → profile → search', async ({ page }) => {
   await expect(page).toHaveURL(/\/profile\//)
   await expect(page.getByTestId('profile-name')).toHaveText('E2E Tester')
   await expect(page.getByTestId('profile-post').first()).toContainText(postText)
+  // Tailwind sizes must win over the global img rule in common.css
+  await expect(page.getByRole('img', { name: 'E2E Tester' }).first()).toHaveCSS('width', '160px')
 
   // 4. Search finds the post (task 5)
   await page.getByRole('searchbox', { name: 'Search' }).fill(`Playwright post ${unique}`)
   await expect(page.getByTestId('search-results')).toContainText(postText)
+  await expect(page.getByTestId('search-results').locator('img').first()).toHaveCSS('width', '32px')
 })
