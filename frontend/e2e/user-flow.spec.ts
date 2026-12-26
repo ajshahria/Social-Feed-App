@@ -12,8 +12,10 @@ test('register → feed → post → profile → search', async ({ page }) => {
   await page.fill('#email', email)
   await page.fill('#password', 'password123')
   await page.fill('#repeatPassword', 'password123')
+  const feedLoaded = page.waitForResponse('**/api/user/get-posts')
   await page.getByRole('button', { name: 'Register now' }).click()
   await expect(page).toHaveURL('http://localhost:5173/')
+  await feedLoaded
 
   // Every link in the desktop bar and profile menu leads to a real page
   await page.getByRole('button', { name: /E2E/ }).first().click()

@@ -14,8 +14,10 @@ test('phone navigation: search, notifications, home and menu', async ({ page, re
   await page.fill('#email', `phone${unique}@test.local`)
   await page.fill('#password', 'password123')
   await page.fill('#repeatPassword', 'password123')
+  const feedLoaded = page.waitForResponse('**/api/user/get-posts')
   await page.getByRole('button', { name: 'Register now' }).click()
   await expect(page).toHaveURL('http://localhost:5173/')
+  await feedLoaded
   await page.getByPlaceholder('Leave a comment here').first().fill(postText)
   const created = page.waitForResponse((r) => r.url() === `${API}/posts` && r.request().method() === 'POST')
   await page.locator('button._feed_inner_text_area_btn_link:visible').first().click()
