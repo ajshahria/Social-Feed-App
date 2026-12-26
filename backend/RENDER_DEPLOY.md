@@ -1,45 +1,35 @@
-# Render Deployment Instructions
+# Deploying to Render
 
-## Quick Fix for Your Error
+[`render.yaml`](../render.yaml) in the repository root creates both services:
 
-The error occurs because Render can't find the compiled JavaScript files. Follow these steps:
+| Service | Type | Folder |
+|---|---|---|
+| `social-feed-backend` | Node web service (free plan) | `backend` |
+| `social-feed-frontend` | Static site | `frontend` |
 
-### Step 1: Update Render Settings
+## Before you start
 
-In your Render dashboard, set:
+- **PostgreSQL database**: any host that allows the `pg_trgm` extension (Neon and Render Postgres do). On Neon, use the direct connection string (no `-pooler` in the host), because migrations run at startup.
+- **Cloudinary account**: cloud name, API key and API secret.
 
-- **Build Command**: `npm install && npm run build`
-- **Start Command**: `npm run deploy`
-- **Root Directory**: Leave empty (or set to `backend` if your repo has both frontend/backend)
+Never write real values in this repository. Enter them only in the Render dashboard.
 
-### Step 2: Environment Variables
+## Steps
 
-Add these in Render dashboard:
+1. Push `render.yaml` to GitHub.
+2. In the [Render dashboard](https://dashboard.render.com), choose **New > Blueprint** and connect the repository.
+3. Fill in `DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`. `JWT_SECRET` is generated for you.
+4. Apply the Blueprint and wait for both services to go live.
+5. Open the frontend's address and register an account.
 
-```
-DATABASE_URL=postgresql://neondb_owner:npg_0JM9wLhjDOiv@ep-withered-mud-a8shue6v-pooler.eastus2.azure.neon.tech/neondb?sslmode=require
-JWT_SECRET=shh
-NODE_ENV=production
-PORT=9000
-CLOUDINARY_CLOUD_NAME=dreoitkdm
-CLOUDINARY_API_KEY=472467646937612
-CLOUDINARY_API_SECRET=0oqlKq6JV8ml3xE1pYrfU5u--hQ
-CORS_ORIGIN=*
-```
-
-### Step 3: Redeploy
-
-Click "Manual Deploy" → "Clear build cache & deploy"
-
-## What Changed
-
-- `build` script now runs `prisma generate && tsc` to compile TypeScript
-- `start` script runs `node dist/index.js` (the compiled file)
-- `deploy` script runs migrations then starts the server
+Migrations run each time the backend starts.
 
 ## Troubleshooting
 
-If still failing, check Render logs for:
-- Build completed successfully
-- `dist/index.js` file exists
-- All dependencies installed
+- **The site loads but requests fail**: check that `VITE_API_URL` on `social-feed-frontend` is the backend's `https://` address, with no slash at the end. After changing it, redeploy the frontend, because the value is fixed at build time.
+- **The first request is slow**: free web services sleep when idle and can take about a minute to wake.
+- **The backend exits at startup**: check `DATABASE_URL` and the migration output in the logs.
+
+## Optional: allow only your frontend
+
+Set `CORS_ORIGIN` in `render.yaml` to the frontend's address, with no slash at the end.

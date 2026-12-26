@@ -6,14 +6,14 @@
 Make sure to add these environment variables in your Vercel project settings:
 
 ```
-DATABASE_URL=postgresql://appifylab_demo_task_user:cWsAA2dZqydrSKVG87G7stsdVAEAKWZK@dpg-d4hkfd7diees73bkkq50-a.singapore-postgres.render.com/appifylab_demo_task
+DATABASE_URL=<your PostgreSQL connection string>
 NODE_ENV=production
 PORT=9000
 CORS_ORIGIN=*
-CLOUDINARY_CLOUD_NAME=dreoitkdm
-CLOUDINARY_API_KEY=472467646937612
-CLOUDINARY_API_SECRET=0oqlKq6JV8ml3xE1pYrfU5u--hQ
-JWT_SECRET=shh
+CLOUDINARY_CLOUD_NAME=<your cloud name>
+CLOUDINARY_API_KEY=<your API key>
+CLOUDINARY_API_SECRET=<your API secret>
+JWT_SECRET=<a long random string>
 HOST_URL=*
 NEXTAUTH_SECRET=some-long-secret
 NEXTAUTH_URL=https://your-frontend-url.vercel.app

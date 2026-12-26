@@ -191,9 +191,9 @@ Latest local run: **44 backend tests, 6 frontend unit tests and the end-to-end t
 ## Deployment
 
 ### Render
-[`render.yaml`](render.yaml): build `npm install && npm run build`, start `npm run deploy`.
+[`render.yaml`](../render.yaml) deploys the backend and the frontend. Steps: [RENDER_DEPLOY.md](RENDER_DEPLOY.md).
 `deploy` runs `prisma migrate deploy` before starting, so the new migrations are applied on the next deploy.
-Set `DATABASE_URL`, `JWT_SECRET` and the Cloudinary variables in the Render dashboard.
+Set `DATABASE_URL` and the Cloudinary variables in the Render dashboard (`JWT_SECRET` is generated).
 The database must allow the `pg_trgm` extension (Neon and most hosted PostgreSQL do).
 
 ### Vercel
