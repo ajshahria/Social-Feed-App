@@ -1,12 +1,12 @@
 import { useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useCreatePostMutation } from '../../store/api/createPostApi'
-import { useGetPostsQuery } from '../../store/api/getPostApi'
+import { getPostApi, useGetPostsQuery } from '../../store/api/getPostApi'
 import { setContent, addMedia, removeMedia, setError, setPrivacy, resetPostCreation } from '../../store/slices/postCreationSlice'
-import type { RootState } from '../../store/store'
+import type { AppDispatch, RootState } from '../../store/store'
 
 const CreatePost = () => {
-  const dispatch = useDispatch()
+  const dispatch = useDispatch<AppDispatch>()
   const { content, media, error, isPrivate } = useSelector((state: RootState) => state.postCreation)
   const [createPost, { isLoading }] = useCreatePostMutation()
   const { refetch } = useGetPostsQuery()
@@ -71,7 +71,9 @@ const CreatePost = () => {
         textareaRef.current.value = ''
       }
       
-      // Refresh posts to show the new post
+      // Refresh posts to show the new post. refetch() is ignored while the feed is
+      // already loading, so let a running load finish first
+      await dispatch(getPostApi.util.getRunningQueryThunk('getPosts', undefined))
       refetch()
       console.log('Post created successfully:', result)
     } catch (err) {
