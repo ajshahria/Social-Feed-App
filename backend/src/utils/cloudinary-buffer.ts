@@ -39,11 +39,3 @@ export const uploadBufferToCloudinary = (
     stream.end(buffer);
   });
 };
-
-export const deleteFromCloudinary = async (publicId: string): Promise<void> => {
-  try {
-    await cloudinary.uploader.destroy(publicId);
-  } catch (err: any) {
-    throw new Error('Cloudinary delete failed: ' + (err.message || String(err)));
-  }
-};

@@ -1,10 +1,10 @@
 import { Router } from 'express';
+import { protect } from '../middleware/auth.middleware';
 import { upload } from '../middleware/upload';
-import { uploadImage, deleteImage } from "../controllers/upload.controller";
+import { uploadImage } from "../controllers/upload.controller";
 
 const router = Router();
 
-router.post('/upload', upload.single('file'), uploadImage as any);
-router.delete('/delete', deleteImage as any);
+router.post('/upload', protect, upload.single('file'), uploadImage as any);
 
 export default router;
