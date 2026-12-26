@@ -14,7 +14,8 @@ const timeAgo = (date: string) => {
 
 export default function MyProfile() {
   const { id = '' } = useParams<{ id: string }>();
-  const { data, isLoading, isError } = useGetUserProfileQuery(id, { skip: !id });
+  // Refetch on every visit: posts, edits and deletes elsewhere don't update this cache
+  const { data, isLoading, isError } = useGetUserProfileQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
 
   if (isLoading) {
     return <div className="pt-28 text-center text-gray-600">Loading profile…</div>;

@@ -15,6 +15,19 @@ test('register → feed → post → profile → search', async ({ page }) => {
   await page.getByRole('button', { name: 'Register now' }).click()
   await expect(page).toHaveURL('http://localhost:5173/')
 
+  // Every link in the desktop bar and profile menu leads to a real page
+  await page.getByRole('button', { name: /E2E/ }).first().click()
+  const viewProfile = page.getByRole('link', { name: /View Profile/ })
+  await expect(viewProfile).toBeVisible()
+  const hrefs = await page.locator('nav a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
+  expect(hrefs.filter((href) => href !== '/' && !href.startsWith('/profile/'))).toEqual([])
+
+  // Visit the still-empty profile first: it must show the new post later without a reload
+  await viewProfile.click()
+  await expect(page.getByTestId('profile-name')).toHaveText('E2E Tester')
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(page).toHaveURL('http://localhost:5173/')
+
   // 2. Create a text post
   await page.getByPlaceholder('Leave a comment here').first().fill(postText)
   const created = page.waitForResponse((r) => r.url().endsWith('/api/posts') && r.request().method() === 'POST')
@@ -26,7 +39,7 @@ test('register → feed → post → profile → search', async ({ page }) => {
 
   // 3. Open my profile from the navbar dropdown (task 2)
   await page.getByRole('button', { name: /E2E/ }).first().click()
-  await page.getByRole('link', { name: /View Profile/ }).click()
+  await viewProfile.click()
   await expect(page).toHaveURL(/\/profile\//)
   await expect(page.getByTestId('profile-name')).toHaveText('E2E Tester')
   await expect(page.getByTestId('profile-post').first()).toContainText(postText)
