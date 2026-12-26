@@ -2,6 +2,7 @@ import axios from 'axios';
 import { useState } from 'react'
 import { Link } from 'react-router-dom';
 import type { Like } from '../../types'
+import { canModerate } from '../../types'
 
 import { AiOutlineLike, AiFillLike, AiOutlineComment, AiOutlineShareAlt } from 'react-icons/ai'
 
@@ -260,7 +261,7 @@ const Post = ({ post, refetch }: PostProps) => {
             </div>
             <div className="_feed_inner_timeline_post_box_txt">
               <h4 className="_feed_inner_timeline_post_box_title">
-                {post.author.firstName} {post.author.lastName}
+                <Link to={`/profile/${post.author.id}`}>{post.author.firstName} {post.author.lastName}</Link>
               </h4>
               <p className="_feed_inner_timeline_post_box_para">
                 {getTimeAgo(post.createdAt)} . 
@@ -287,6 +288,7 @@ const Post = ({ post, refetch }: PostProps) => {
             {activeDropdown === post.id && (
               <ThreeDotsMenu
                 isAuthor={isCurrentUserPost(post.author.id)}
+                canDelete={canModerate(JSON.parse(localStorage.getItem('user') || '{}').role)}
                 onEdit={() => handleEditPost(post.id, post.content as string)}
                 onDelete={() => handleDeletePost(post.id)}
                 show={true}

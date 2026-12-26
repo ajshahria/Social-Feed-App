@@ -1,9 +1,11 @@
 export const Role = {
-  SUPER_ADMIN: "SUPER_ADMIN",
-  ADMIN: "ADMIN",
   USER: "USER",
-  GUIDE: "GUIDE",
+  MODERATOR: "MODERATOR",
+  ADMIN: "ADMIN",
 } as const;
+
+/** Moderators and admins may remove anyone's content. */
+export const canModerate = (role?: string | null) => role === Role.MODERATOR || role === Role.ADMIN;
 
 export interface IAuthProvider {
   provider: "google" | "credentials";

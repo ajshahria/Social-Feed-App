@@ -10,6 +10,8 @@ import authRoutes from './routes/auth.routes';
 import uploadRoutes from './routes/upload.route';
 import postRoutes from './routes/post.route';
 import replyRoutes from './routes/reply.routes';
+import adminRoutes from './routes/admin.routes';
+import notificationRoutes from './routes/notification.routes';
 
 dotenv.config();
 
@@ -34,6 +36,8 @@ app.use('/api/user', userRoutes);
 app.use("/api/upload", uploadRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/replies", replyRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // Error handling
 app.use(notFound);
@@ -53,7 +57,10 @@ const startServer = async (): Promise<void> => {
 };
 
 
-startServer().catch(console.error);
+// Tests import the app directly (supertest), so don't listen there
+if (process.env.NODE_ENV !== 'test') {
+  startServer().catch(console.error);
+}
 
 // Export for Vercel
 export default app;

@@ -30,3 +30,5 @@ Thumbs.db
 /src/generated/prisma
 
 .vercel
+.env.test
+.local-db/

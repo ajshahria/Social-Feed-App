@@ -2,6 +2,29 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Logo from "../../assets/images/logo.svg"
 import { Link } from 'react-router-dom'
+import { useSearchPostsQuery } from '../../store/api/searchApi'
+import {
+  useGetNotificationsQuery,
+  useMarkNotificationReadMutation,
+  useMarkAllNotificationsReadMutation,
+} from '../../store/api/notificationApi'
+import type { AppNotification } from '../../types'
+
+const avatarFallback = (seed: string) => `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(seed)}`
+
+const notificationText: Record<AppNotification['type'], string> = {
+  LIKE: 'liked your post.',
+  COMMENT: 'commented on your post.',
+  REPLY: 'replied to your comment.',
+}
+
+const timeAgo = (date: string) => {
+  const seconds = Math.floor((Date.now() - new Date(date).getTime()) / 1000)
+  if (seconds < 60) return 'just now'
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} minutes ago`
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`
+  return `${Math.floor(seconds / 86400)} days ago`
+}
 
 
 const Navbar = () => {
@@ -11,6 +34,23 @@ const Navbar = () => {
   const [notifyTab, setNotifyTab] = useState<'all' | 'unread'>('all');
   const [user, setUser] = useState<any>(null);
   const [darkMode, setDarkMode] = useState(localStorage.getItem("darkMode") === "true");
+  const [searchText, setSearchText] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Debounce the search box so we query at most every 300 ms
+  useEffect(() => {
+    const t = setTimeout(() => setSearchTerm(searchText.trim()), 300);
+    return () => clearTimeout(t);
+  }, [searchText]);
+
+  const { data: searchData, isFetching: isSearching } = useSearchPostsQuery(searchTerm, { skip: searchTerm.length < 2 });
+  const { data: notificationData } = useGetNotificationsQuery(undefined, { pollingInterval: 30000 });
+  const [markNotificationRead] = useMarkNotificationReadMutation();
+  const [markAllNotificationsRead] = useMarkAllNotificationsReadMutation();
+
+  const allNotifications = notificationData?.notifications ?? [];
+  const unreadCount = notificationData?.unreadCount ?? 0;
+  const notifications = notifyTab === 'unread' ? allNotifications.filter((n) => !n.read) : allNotifications;
 
   useEffect(() => {
     const userData = localStorage.getItem('user');
@@ -47,36 +87,6 @@ const Navbar = () => {
 
 
 
-  const notifications = [
-    {
-      id: 1,
-      image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop',
-      text: 'posted a link in your timeline.',
-      name: 'Steve Jobs',
-      time: '42 minutes ago'
-    },
-    {
-      id: 2,
-      image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop',
-      text: 'changed the name of the group',
-      name: 'Freelancer usa',
-      time: '42 minutes ago'
-    },
-    {
-      id: 3,
-      image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop',
-      text: 'posted a link in your timeline.',
-      name: 'Steve Jobs',
-      time: '42 minutes ago'
-    },
-    {
-      id: 4,
-      image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop',
-      text: 'changed the name of the group',
-      name: 'Freelancer usa',
-      time: '42 minutes ago'
-    },
-  ];
 
   return (
     <>
@@ -91,12 +101,41 @@ const Navbar = () => {
 
           {/* Search Bar */}
           <div className='mt-4 w-[400px]'>
-            <form className="_feed_right_inner_area_card_form">
+            <form className="_feed_right_inner_area_card_form relative" onSubmit={(e) => e.preventDefault()}>
               <svg className="_feed_right_inner_area_card_form_svg" xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="none" viewBox="0 0 17 17">
                 <circle cx="7" cy="7" r="6" stroke="#666"></circle>
                 <path stroke="#666" strokeLinecap="round" d="M16 16l-3-3"></path>
               </svg>
-              <input className="form-control me-2 _feed_right_inner_area_card_form_inpt" type="search" placeholder="input search text" aria-label="Search" />
+              <input
+                className="form-control me-2 _feed_right_inner_area_card_form_inpt"
+                type="search"
+                placeholder="Search posts"
+                aria-label="Search"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
+              {searchTerm.length >= 2 && searchText.trim().length >= 2 && (
+                <div data-testid="search-results" className={`absolute left-0 right-0 top-full mt-1 ${darkMode ? "bg-[#0f1c35] border-gray-700" : "bg-white border-gray-200"} border rounded-lg shadow-lg z-50 max-h-[400px] overflow-y-auto`}>
+                  {isSearching && <p className="px-4 py-3 text-sm text-gray-500">Searching…</p>}
+                  {!isSearching && (searchData?.posts.length ?? 0) === 0 && (
+                    <p className="px-4 py-3 text-sm text-gray-500">No posts found.</p>
+                  )}
+                  {!isSearching && searchData?.posts.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => { setSearchText(''); navigate(`/profile/${p.author.id}`); }}
+                      className={`w-full text-left flex gap-3 px-4 py-3 ${darkMode ? "hover:bg-gray-800/50 border-gray-700/50" : "hover:bg-gray-50 border-gray-100"} border-b last:border-0`}
+                    >
+                      <img src={p.author.profileImage || avatarFallback(p.author.id)} alt="" className="w-8 h-8 rounded-full object-cover flex-shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-blue-500">{p.author.firstName} {p.author.lastName}</p>
+                        <p className={`text-sm truncate ${darkMode ? "text-gray-300" : "text-gray-700"}`}>{p.content}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </form>
           </div>
 
@@ -126,9 +165,11 @@ const Navbar = () => {
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="22" fill="none" viewBox="0 0 20 22">
                   <path fill={darkMode ? "#9ca3af" : "#000"} fillOpacity={darkMode ? "1" : ".6"} fillRule="evenodd" d="M7.547 19.55c.533.59 1.218.915 1.93.915.714 0 1.403-.324 1.938-.916a.777.777 0 011.09-.056c.318.284.344.77.058 1.084-.832.917-1.927 1.423-3.086 1.423h-.002c-1.155-.001-2.248-.506-3.077-1.424a.762.762 0 01.057-1.083.774.774 0 011.092.057zM9.527 0c4.58 0 7.657 3.543 7.657 6.85 0 1.702.436 2.424.899 3.19.457.754.976 1.612.976 3.233-.36 4.14-4.713 4.478-9.531 4.478-4.818 0-9.172-.337-9.528-4.413-.003-1.686.515-2.544.973-3.299l.161-.27c.398-.679.737-1.417.737-2.918C1.871 3.543 4.948 0 9.528 0zm0 1.535c-3.6 0-6.11 2.802-6.11 5.316 0 2.127-.595 3.11-1.12 3.978-.422.697-.755 1.247-.755 2.444.173 1.93 1.455 2.944 7.986 2.944 6.494 0 7.817-1.06 7.988-3.01-.003-1.13-.336-1.681-.757-2.378-.526-.868-1.12-1.851-1.12-3.978 0-2.514-2.51-5.316-6.111-5.316z" clipRule="evenodd" />
                 </svg>
-                <span className="absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-medium">
-                  6
-                </span>
+                {unreadCount > 0 && (
+                  <span data-testid="notification-badge" className="absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-medium">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
               </button>
 
               {/* Notifications Dropdown */}
@@ -137,7 +178,11 @@ const Navbar = () => {
                   {/* Header */}
                   <div className={`flex items-center justify-between px-5 py-4 border-b ${darkMode ? "border-gray-700" : "border-gray-200"}`}>
                     <h4 className={`text-base font-semibold ${darkMode ? "text-gray-100" : "text-gray-800"}`}>Notifications</h4>
-                    <button className={`p-1 ${darkMode ? "hover:bg-gray-800" : "hover:bg-gray-100"} rounded`}>
+                    <button
+                      title="Mark all as read"
+                      onClick={() => markAllNotificationsRead()}
+                      className={`p-1 ${darkMode ? "hover:bg-gray-800" : "hover:bg-gray-100"} rounded`}
+                    >
                       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="4" fill="none" viewBox="0 0 16 4">
                         <circle cx="2" cy="2" r="2" fill={darkMode ? "#9ca3af" : "#666"} />
                         <circle cx="8" cy="2" r="2" fill={darkMode ? "#9ca3af" : "#666"} />
@@ -176,21 +221,25 @@ const Navbar = () => {
 
                   {/* Notifications List */}
                   <div className="max-h-[400px] overflow-y-auto">
+                    {notifications.length === 0 && (
+                      <p className={`px-5 py-4 text-sm ${darkMode ? "text-gray-400" : "text-gray-500"}`}>No notifications.</p>
+                    )}
                     {notifications.map((notif) => (
                       <div 
                         key={notif.id} 
-                        className={`flex gap-3 px-5 py-4 ${darkMode ? "hover:bg-gray-800/50" : "hover:bg-gray-50"} cursor-pointer border-b ${darkMode ? "border-gray-700/50" : "border-gray-100"} last:border-0`}
+                        onClick={() => { if (!notif.read) markNotificationRead(notif.id); }}
+                        className={`flex gap-3 px-5 py-4 ${!notif.read ? (darkMode ? "bg-blue-900/20" : "bg-blue-50/60") : ""} ${darkMode ? "hover:bg-gray-800/50" : "hover:bg-gray-50"} cursor-pointer border-b ${darkMode ? "border-gray-700/50" : "border-gray-100"} last:border-0`}
                       >
                         <img
-                          src={notif.image}
-                          alt={notif.name}
+                          src={notif.actor.profileImage || avatarFallback(notif.actor.id)}
+                          alt={notif.actor.firstName}
                           className="w-8 h-8 rounded-full object-cover flex-shrink-0"
                         />
                         <div className="flex-1 min-w-0">
                           <p className={`text-sm ${darkMode ? "text-gray-300" : "text-gray-700"}`}>
-                            <span className="font-semibold text-blue-500">{notif.name}</span> {notif.text}
+                            <span className="font-semibold text-blue-500">{notif.actor.firstName} {notif.actor.lastName}</span> {notificationText[notif.type]}
                           </p>
-                          <span className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-500"} mt-1 inline-block`}>{notif.time}</span>
+                          <span className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-500"} mt-1 inline-block`}>{timeAgo(notif.createdAt)}</span>
                         </div>
                       </div>
                     ))}
@@ -239,7 +288,7 @@ const Navbar = () => {
                       />
                       <div className="flex-1">
                         <h4 className={`text-sm font-bold ${darkMode ? "text-gray-100" : "text-gray-800"}`}>{user?.firstName} {user?.lastName}</h4>
-                        <Link to="/my-profile" className={`text-xs ${darkMode ? "text-blue-400 hover:text-blue-300" : "text-blue-600 hover:text-blue-700"} font-medium transition-colors`}>
+                        <Link to={`/profile/${user?.id}`} onClick={() => setProfileOpen(false)} className={`text-xs ${darkMode ? "text-blue-400 hover:text-blue-300" : "text-blue-600 hover:text-blue-700"} font-medium transition-colors`}>
                           View Profile →
                         </Link>
                       </div>
@@ -361,7 +410,7 @@ const Navbar = () => {
 											<svg xmlns="http://www.w3.org/2000/svg" width="25" height="27" fill="none" viewBox="0 0 25 27">
 												<path className="_dark_svg" fill="#000" fillOpacity=".6" fillRule="evenodd" d="M10.17 23.46c.671.709 1.534 1.098 2.43 1.098.9 0 1.767-.39 2.44-1.099.36-.377.976-.407 1.374-.067.4.34.432.923.073 1.3-1.049 1.101-2.428 1.708-3.886 1.708h-.003c-1.454-.001-2.831-.608-3.875-1.71a.885.885 0 01.072-1.298 1.01 1.01 0 011.374.068zM12.663 0c5.768 0 9.642 4.251 9.642 8.22 0 2.043.549 2.909 1.131 3.827.576.906 1.229 1.935 1.229 3.88-.453 4.97-5.935 5.375-12.002 5.375-6.067 0-11.55-.405-11.998-5.296-.004-2.024.649-3.053 1.225-3.959l.203-.324c.501-.814.928-1.7.928-3.502C3.022 4.25 6.897 0 12.664 0zm0 1.842C8.13 1.842 4.97 5.204 4.97 8.22c0 2.553-.75 3.733-1.41 4.774-.531.836-.95 1.497-.95 2.932.216 2.316 1.831 3.533 10.055 3.533 8.178 0 9.844-1.271 10.06-3.613-.004-1.355-.423-2.016-.954-2.852-.662-1.041-1.41-2.221-1.41-4.774 0-3.017-3.161-6.38-7.696-6.38z" clipRule="evenodd"/>
 											</svg>		
-											<span className="_counting">6</span>									  
+											{unreadCount > 0 && <span className="_counting">{unreadCount}</span>}									  
 										</a>
 									</li>
 									<li className="_mobile_navigation_bottom_item">
@@ -382,13 +431,13 @@ const Navbar = () => {
 										</form>
 									</div>
 									<li className="_mobile_navigation_bottom_item">
-										<a href="profile.html" className="_mobile_navigation_bottom_link">
+										<Link to={`/profile/${user?.id}`} className="_mobile_navigation_bottom_link">
 											<svg xmlns="http://www.w3.org/2000/svg" width="29" height="28" fill="none" viewBox="0 0 29 28">
 												<g opacity=".6">
 												  <path className="_mobile_svg1 _dark_svg" stroke="#000" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M23.999 24.5v-2.333a4.667 4.667 0 00-4.667-4.667H9.999a4.667 4.667 0 00-4.667 4.667V24.5M14.667 12.833a4.667 4.667 0 100-9.333 4.667 4.667 0 000 9.333z"/>
 												</g>
 											</svg>
-										</a>
+										</Link>
 									</li>
 								</ul>
 							</div>

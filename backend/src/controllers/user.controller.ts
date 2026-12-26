@@ -174,10 +174,6 @@ export const deletePost = async (req: AuthFileRequest, res: Response) => {
       return res.status(404).json({ message: 'Post not found' });
     }
 
-    if (existingPost.authorId !== userId) {
-      return res.status(403).json({ message: 'You can only delete your own posts' });
-    }
-
     // 2. Delete Cloudinary media
     if (existingPost.media.length > 0) {
       for (const media of existingPost.media) {
@@ -235,10 +231,6 @@ export const editPost = async (req: AuthFileRequest, res: Response) => {
 
     if (!existingPost) {
       return res.status(404).json({ message: 'Post not found' });
-    }
-
-    if (existingPost.authorId !== userId) {
-      return res.status(403).json({ message: 'You can only edit your own posts' });
     }
 
     const contentRaw = req.body?.content;
@@ -364,5 +356,58 @@ export const editPost = async (req: AuthFileRequest, res: Response) => {
       return res.status(500).json({ message: 'Media upload failed', error: err.message });
     }
     return res.status(500).json({ message: 'Failed to update post', error: err?.message ?? String(err) });
+  }
+};
+
+// GET /api/user/:id — public profile of any user, with their posts
+export const getUserProfile = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const isMe = req.user?.id === id;
+
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        username: true,
+        email: isMe,
+        profileImage: true,
+        coverImage: true,
+        bio: true,
+        role: true,
+        createdAt: true,
+        _count: { select: { posts: true } },
+      },
+    });
+
+    if (!user) {
+      res.status(404).json(new ApiError(404, "User not found"));
+      return;
+    }
+
+    const posts = await prisma.post.findMany({
+      where: isMe ? { authorId: id } : { authorId: id, isPrivate: false },
+      include: {
+        media: true,
+        author: {
+          select: { id: true, firstName: true, lastName: true, profileImage: true },
+        },
+        _count: { select: { likes: true, comments: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const postsWithCounts = posts.map(({ _count, ...post }) => ({
+      ...post,
+      likesCount: _count.likes,
+      commentsCount: _count.comments,
+    }));
+
+    res.status(200).json(new ApiResponse(200, { user, posts: postsWithCounts }, "Profile fetched successfully"));
+  } catch (error) {
+    console.error('getUserProfile error:', error);
+    res.status(500).json(new ApiError(500, 'Error getting profile'));
   }
 };

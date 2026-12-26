@@ -55,3 +55,65 @@ export interface GetPostsResponse {
   message: string;
   posts: Post[];
 }
+
+export interface ProfileUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  username: string | null;
+  email?: string;
+  profileImage: string | null;
+  coverImage: string | null;
+  bio: string | null;
+  role: 'USER' | 'MODERATOR' | 'ADMIN';
+  createdAt: string;
+  _count: { posts: number };
+}
+
+export interface ProfilePost {
+  id: string;
+  content: string | null;
+  isPrivate: boolean;
+  media: PostMedia[];
+  author: { id: string; firstName: string; lastName: string; profileImage: string | null };
+  likesCount: number;
+  commentsCount: number;
+  createdAt: string;
+}
+
+export interface UserProfileResponse {
+  statusCode: number;
+  message: string;
+  success: boolean;
+  data: { user: ProfileUser; posts: ProfilePost[] };
+}
+
+export interface SearchPost {
+  id: string;
+  content: string | null;
+  media: PostMedia[];
+  author: { id: string; firstName: string; lastName: string; profileImage: string | null };
+  createdAt: string;
+}
+
+export interface SearchPostsResponse {
+  message: string;
+  posts: SearchPost[];
+}
+
+export interface AppNotification {
+  id: string;
+  type: 'LIKE' | 'COMMENT' | 'REPLY';
+  postId: string | null;
+  commentId: string | null;
+  read: boolean;
+  createdAt: string;
+  actor: { id: string; firstName: string; lastName: string; profileImage: string | null };
+}
+
+export interface NotificationsResponse {
+  statusCode: number;
+  message: string;
+  success: boolean;
+  data: { notifications: AppNotification[]; unreadCount: number };
+}

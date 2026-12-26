@@ -50,15 +50,15 @@ const Registration: React.FC = () => {
     }
     try {
       const result = await signUp({
-        firstName: `${firstName} `,
-        lastName: `${lastName}`,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
         email,
         password,
       }).unwrap();
       console.log('Sign-up successful:', result);
       dispatch(setCredentials({ user: result.user, token: result.token }));
       // Navigate to feed after successful registration
-      navigate('/login');
+      navigate('/');
     } catch (err) {
       console.error('Sign-up failed:', err);
     }

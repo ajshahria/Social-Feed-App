@@ -1,0 +1,33 @@
+import { test, expect } from '@playwright/test'
+
+test('register → feed → post → profile → search', async ({ page }) => {
+  const unique = Date.now()
+  const email = `e2e${unique}@test.local`
+  const postText = `Playwright post ${unique}`
+
+  // 1. Register: sign-up now returns a token, so we land on the feed (task 1)
+  await page.goto('/register')
+  await page.fill('#firstName', 'E2E')
+  await page.fill('#lastName', 'Tester')
+  await page.fill('#email', email)
+  await page.fill('#password', 'password123')
+  await page.fill('#repeatPassword', 'password123')
+  await page.getByRole('button', { name: 'Register now' }).click()
+  await expect(page).toHaveURL('http://localhost:5173/')
+
+  // 2. Create a text post
+  await page.getByPlaceholder('Leave a comment here').first().fill(postText)
+  await page.locator('button._feed_inner_text_area_btn_link:visible').first().click()
+  await expect(page.getByText(postText)).toBeVisible()
+
+  // 3. Open my profile from the navbar dropdown (task 2)
+  await page.getByRole('button', { name: /E2E/ }).first().click()
+  await page.getByRole('link', { name: /View Profile/ }).click()
+  await expect(page).toHaveURL(/\/profile\//)
+  await expect(page.getByTestId('profile-name')).toHaveText('E2E Tester')
+  await expect(page.getByTestId('profile-post').first()).toContainText(postText)
+
+  // 4. Search finds the post (task 5)
+  await page.getByRole('searchbox', { name: 'Search' }).fill(`Playwright post ${unique}`)
+  await expect(page.getByTestId('search-results')).toContainText(postText)
+})

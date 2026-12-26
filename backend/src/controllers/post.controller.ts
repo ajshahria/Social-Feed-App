@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { ApiError } from '../utils/ApiError';
 import { uploadBufferToCloudinary } from '../utils/cloudinary-buffer';
 import cloudinary from '../config/cloudinary';
+import { notify } from '../utils/notify';
 
 const prisma = new PrismaClient();
 
@@ -511,10 +512,6 @@ export const updatePost = async (req: AuthFileRequest, res: Response) => {
       return res.status(404).json({ message: 'Post not found' });
     }
 
-    if (existingPost.authorId !== userId) {
-      return res.status(403).json({ message: 'You can only edit your own posts' });
-    }
-
     const contentRaw = req.body?.content;
     const content = typeof contentRaw === 'string' && contentRaw.trim().length > 0 ? contentRaw.trim() : null;
 
@@ -659,10 +656,6 @@ export const deletePost = async (req: AuthFileRequest, res: Response) => {
       return res.status(404).json({ message: 'Post not found' });
     }
 
-    if (existingPost.authorId !== userId) {
-      return res.status(403).json({ message: 'You can only delete your own posts' });
-    }
-
     if (existingPost.media.length > 0) {
       for (const media of existingPost.media) {
         try {
@@ -723,12 +716,19 @@ export const togglePostLike = async (req: Request, res: Response): Promise<void>
       return;
     }
 
+    const post = await prisma.post.findUnique({ where: { id: postId }, select: { authorId: true } });
+    if (!post) {
+      res.status(404).json({ success: false, message: "Post not found" });
+      return;
+    }
+
     await prisma.like.create({
       data: {
         userId,
         postId
       }
     });
+    await notify({ recipientId: post.authorId, actorId: userId, type: 'LIKE', postId });
 
     res.status(200).json({
       success: true,
@@ -808,6 +808,8 @@ export const createComment = async (req: Request, res: Response) => {
         }
       }
     });
+
+    await notify({ recipientId: post.authorId, actorId: userId, type: 'COMMENT', postId, commentId: comment.id });
 
     return res.status(201).json({
       success: true,
@@ -928,24 +930,10 @@ export const updateComment = async (req: Request, res: Response) => {
   try {
     const { commentId } = req.params;
     const { content } = req.body;
-    const userId = req.user.id;
 
     // Validate input
     if (!content || content.trim().length === 0) {
       return res.status(400).json({ error: 'Comment content is required' });
-    }
-
-    // Check if comment exists and user is the author
-    const comment = await prisma.comment.findUnique({
-      where: { id: commentId }
-    });
-
-    if (!comment) {
-      return res.status(404).json({ error: 'Comment not found' });
-    }
-
-    if (comment.authorId !== userId) {
-      return res.status(403).json({ error: 'Unauthorized to update this comment' });
     }
 
     // Update comment
@@ -997,21 +985,8 @@ export const updateComment = async (req: Request, res: Response) => {
 export const deleteComment = async (req: Request, res: Response) => {
   try {
     const { commentId } = req.params;
-    const userId = req.user.id;
 
-    // Check if comment exists and user is the author
-    const comment = await prisma.comment.findUnique({
-      where: { id: commentId }
-    });
-
-    if (!comment) {
-      return res.status(404).json({ error: 'Comment not found' });
-    }
-
-    if (comment.authorId !== userId) {
-      return res.status(403).json({ error: 'Unauthorized to delete this comment' });
-    }
-
+    // Existence and ownership/moderator checks are done by the ownerOrRoles middleware
     // Delete comment (cascades to replies and likes)
     await prisma.comment.delete({
       where: { id: commentId }
@@ -1075,6 +1050,8 @@ export const createReply = async (req: Request, res: Response) => {
       }
     });
 
+    await notify({ recipientId: comment.authorId, actorId: userId, type: 'REPLY', postId: comment.postId, commentId });
+
     return res.status(201).json({
       success: true,
       reply
@@ -1135,24 +1112,10 @@ export const updateReply = async (req: Request, res: Response) => {
   try {
     const { replyId } = req.params;
     const { content } = req.body;
-    const userId = req.user.id;
 
     // Validate input
     if (!content || content.trim().length === 0) {
       return res.status(400).json({ error: 'Reply content is required' });
-    }
-
-    // Check if reply exists and user is the author
-    const reply = await prisma.reply.findUnique({
-      where: { id: replyId }
-    });
-
-    if (!reply) {
-      return res.status(404).json({ error: 'Reply not found' });
-    }
-
-    if (reply.authorId !== userId) {
-      return res.status(403).json({ error: 'Unauthorized to update this reply' });
     }
 
     // Update reply
@@ -1189,21 +1152,8 @@ export const updateReply = async (req: Request, res: Response) => {
 export const deleteReply = async (req: Request, res: Response) => {
   try {
     const { replyId } = req.params;
-    const userId = req.user.id;
 
-    // Check if reply exists and user is the author
-    const reply = await prisma.reply.findUnique({
-      where: { id: replyId }
-    });
-
-    if (!reply) {
-      return res.status(404).json({ error: 'Reply not found' });
-    }
-
-    if (reply.authorId !== userId) {
-      return res.status(403).json({ error: 'Unauthorized to delete this reply' });
-    }
-
+    // Existence and ownership/moderator checks are done by the ownerOrRoles middleware
     // Delete reply
     await prisma.reply.delete({
       where: { id: replyId }
@@ -1385,6 +1335,11 @@ export const toggleLike = async (req: Request, res: Response): Promise<void> => 
       }
     });
 
+    if (postId) {
+      const post = await prisma.post.findUnique({ where: { id: postId }, select: { authorId: true } });
+      if (post) await notify({ recipientId: post.authorId, actorId: userId, type: 'LIKE', postId });
+    }
+
     res.status(200).json({
       success: true,
       liked: true,
@@ -1499,5 +1454,49 @@ coverImage: true,
       success: false,
       message: "Failed to fetch comments",
     });
+  }
+};
+
+
+// GET /api/posts/search?q= — trigram (pg_trgm) search over post content
+export const searchPosts = async (req: Request, res: Response) => {
+  try {
+    const userId: string = req.user.id;
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+
+    if (q.length < 2) {
+      return res.status(400).json({ message: 'Search query must be at least 2 characters' });
+    }
+
+    // Escape LIKE wildcards so user input is matched literally
+    const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+    // Parameterised raw query: same visibility rule as getPosts (public, or your own)
+    const matches = await prisma.$queryRaw<Array<{ id: string; score: number }>>`
+      SELECT p."id", similarity(p."content", ${q}) AS score
+      FROM "Post" p
+      WHERE (p."isPrivate" = false OR p."authorId" = ${userId})
+        AND (p."content" ILIKE ${pattern} OR p."content" % ${q})
+      ORDER BY score DESC, p."createdAt" DESC
+      LIMIT 20
+    `;
+
+    const ids = matches.map((m) => m.id);
+    const posts = await prisma.post.findMany({
+      where: { id: { in: ids } },
+      include: {
+        media: true,
+        author: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
+      },
+    });
+
+    // keep the relevance order from the SQL query
+    const byId = new Map(posts.map((p) => [p.id, p]));
+    const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
+
+    return res.status(200).json({ message: 'Search results', posts: ordered });
+  } catch (err: any) {
+    console.error('searchPosts error:', err);
+    return res.status(500).json({ message: 'Search failed', error: err?.message ?? String(err) });
   }
 };

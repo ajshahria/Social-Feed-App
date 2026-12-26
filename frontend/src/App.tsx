@@ -19,6 +19,7 @@ import LayoutMiddle from './components/ui/LayoutMiddle'
 import RightSidebar from './components/ui/RightSidebar'
 
 import DarkModeToggle from './components/ui/DarkModeToggle'
+import MyProfile from './components/ui/MyProfile'
 
 
 function ConditionalNavbar() {
@@ -52,6 +53,18 @@ function FeedLayout() {
   )
 }
 
+function ProfileLayout() {
+  return (
+    <div className="_layout _layout_main_wrapper">
+      <DarkModeToggle />
+      <div className="_main_layout">
+        <ConditionalNavbar />
+        <MyProfile />
+      </div>
+    </div>
+  )
+}
+
 function AuthLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
@@ -72,6 +85,12 @@ function App() {
           </ProtectedRoute>
         } />
         
+        <Route path="/profile/:id" element={
+          <ProtectedRoute>
+            <ProfileLayout />
+          </ProtectedRoute>
+        } />
+
         <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
         <Route path="/register" element={<AuthLayout><Registration /></AuthLayout>} />
         

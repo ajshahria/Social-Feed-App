@@ -1,13 +1,15 @@
 
 interface ThreeDotsMenuProps {
   isAuthor: boolean;
+  /** Moderator/admin viewing someone else's post: may delete but not edit */
+  canDelete?: boolean;
   onEdit: () => void;
   onDelete: () => void;
   show: boolean;
   onClose: () => void;
 }
 
-const ThreeDotsMenu = ({ isAuthor, onEdit, onDelete, show }: ThreeDotsMenuProps) => {
+const ThreeDotsMenu = ({ isAuthor, canDelete = false, onEdit, onDelete, show }: ThreeDotsMenuProps) => {
   console.log('ThreeDotsMenu rendered:', { isAuthor, show });
   
   if (!show) return null;
@@ -90,6 +92,24 @@ const ThreeDotsMenu = ({ isAuthor, onEdit, onDelete, show }: ThreeDotsMenuProps)
                 <span>Hide</span>
               </a>
             </li>
+            {canDelete && (
+              <li className="border-t border-gray-200">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    console.log('Delete clicked');
+                    onDelete();
+                  }}
+                  className="w-full text-left px-4 py-3 flex items-center gap-3 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
+                    <path fillRule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
+                  </svg>
+                  <span>Delete Post</span>
+                </button>
+              </li>
+            )}
           </>
         )}
       </ul>

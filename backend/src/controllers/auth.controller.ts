@@ -17,7 +17,6 @@ const prisma = getPrisma();
 export const signUp = async (req: Request, res: Response): Promise<void> => {
   try {
     const { firstName, lastName, email, password } = req.body;
-    console.log(req.body);
     if(!firstName || !lastName || !email || !password) {
       res.status(400).json({ success: false, message: 'All fields are required' });
       return;
@@ -34,9 +33,6 @@ export const signUp = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const salt: string = await bcrypt.genSalt(10);
-    const hashedPassword: string = await bcrypt.hash(password, salt);
-
     const user = await prisma.user.findUnique({
       where: {email}
     })
@@ -46,14 +42,21 @@ export const signUp = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-
+    const salt: string = await bcrypt.genSalt(10);
+    const hashedPassword: string = await bcrypt.hash(password, salt);
 
     const newUser = await prisma.user.create({
       data: { firstName, lastName, email, password: hashedPassword }
     });
 
+    const token = jwt.sign(
+      { id: newUser.id, email: newUser.email },
+      process.env.JWT_SECRET as string,
+      { expiresIn: "7d" }
+    );
+
     const { password: _, ...safeUser } = newUser;
-    res.status(201).json(new ApiResponse(201, safeUser, "User created successfully"));
+    res.status(201).json(new ApiResponse(201, { user: safeUser, token }, "User created successfully"));
   } catch (error) {
     console.error('SignUp error:', error);
     res.status(500).json(new ApiError(500, 'Error creating user'));
